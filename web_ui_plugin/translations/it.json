@@ -517,5 +517,7 @@
   "Check now": "Controlla ora",
   "Each item is looked at once per interval, a few at a time and with pauses, so Vinted is not overloaded. A sold item has to be seen sold twice before it goes. Opening an item also checks it.": "Ogni articolo viene controllato una volta per intervallo, pochi alla volta e con pause, per non sovraccaricare Vinted. Un articolo venduto deve risultare tale due volte prima di essere rimosso. Anche aprendo un articolo viene controllato.",
   "See items": "Vedi articoli",
-  "Automatic": "Automatica"
+  "Automatic": "Automatica",
+  "Notifications stopped on this device.": "Le notifiche si sono fermate su questo dispositivo.",
+  "Notifications are blocked for this app. Allow them in the iOS Settings.": "Le notifiche sono bloccate per questa app. Consentile nelle Impostazioni di iOS."
 }

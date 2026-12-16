@@ -1482,12 +1482,24 @@ def api_push_subscribe():
     return jsonify({"status": "success", "devices": len(db.get_push_subscriptions(uid))})
 
 
+@app.route("/api/push/check", methods=["POST"])
+def api_push_check():
+    """Does the server still deliver to this device? 'active', 'stale' (the push service dropped it: the
+    browser must subscribe again) or 'unknown' (never registered here: send it with /api/push/subscribe).
+    `stale` counts the account's dead devices, so a device that lost its local state can still tell."""
+    data = request.get_json(silent=True) or {}
+    endpoint = data.get("endpoint")
+    uid = current_uid()
+    state = db.push_endpoint_state(uid, endpoint) if isinstance(endpoint, str) and endpoint else "unknown"
+    return jsonify({"status": "success", "state": state, "stale": db.count_stale_push(uid)})
+
+
 @app.route("/api/push/unsubscribe", methods=["POST"])
 def api_push_unsubscribe():
     data = request.get_json(silent=True) or {}
     endpoint = data.get("endpoint")
     if isinstance(endpoint, str):
-        db.remove_push_subscription(endpoint, current_uid())
+        db.remove_push_subscription(endpoint, current_uid(), request.headers.get("User-Agent", ""))
     return jsonify({"status": "success", "devices": len(db.get_push_subscriptions(current_uid()))})
 
 

@@ -3,7 +3,7 @@
  * It deliberately caches no pages and no API responses: listings and settings always come
  * from the server (and may sit behind a login). Only static assets are cached.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL_CACHE = 'vn-shell-' + VERSION;
 const ASSET_CACHE = 'vn-assets-' + VERSION;
 const PRECACHE = ['/offline', '/static/css/custom.css', '/static/icons/icon-192.png'];
@@ -83,6 +83,29 @@ self.addEventListener('push', function (event) {
             // Whatever goes wrong with the extras, a push must always end in a visible notification
             .catch(function () { return self.registration.showNotification(title, {body: options.body, data: options.data}); })
             .then(function () { return tellPages({type: 'push-shown', title: title}); })
+    );
+});
+
+// The push service replaced or dropped this device's registration: subscribe again and tell the server, even
+// when the app is closed. (Not every browser fires this; the app also renews the registration when it is opened.)
+function keyBytes(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+}
+self.addEventListener('pushsubscriptionchange', function (event) {
+    const headers = {'Content-Type': 'application/json', 'X-Requested-With': 'fetch'};
+    event.waitUntil(
+        Promise.resolve(event.newSubscription || fetch('/api/push/key', {headers: headers, credentials: 'same-origin'})
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                const old = event.oldSubscription && event.oldSubscription.options && event.oldSubscription.options.applicationServerKey;
+                return self.registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: old || keyBytes(data.key)});
+            }))
+            .then(function (sub) {
+                return fetch('/api/push/subscribe', {method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(sub.toJSON())});
+            })
+            .catch(function () {})
     );
 });
 

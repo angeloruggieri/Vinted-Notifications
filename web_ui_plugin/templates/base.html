@@ -73,6 +73,12 @@
 </aside>
 
 <div class="shell">
+    <div class="push-banner" id="pushBanner" role="status" hidden>
+        <i class="bi bi-bell-slash-fill"></i>
+        <span class="push-banner-text"></span>
+        <button type="button" class="btn btn-primary btn-sm push-banner-on">{{ _("Turn on") }}</button>
+        <button type="button" class="push-banner-x" aria-label="{{ _('Dismiss') }}"><i class="bi bi-x-lg"></i></button>
+    </div>
     <main class="page">
         {% block content %}{% endblock %}
     </main>
@@ -258,9 +264,55 @@
             }).then(function (sub) {
                 return post('/api/push/subscribe', sub.toJSON()).then(function (result) {
                     if (result.status !== 'success') throw new Error(result.message || 'The server refused the subscription');
+                    remember('on');
                     return result;
                 });
             });
+        }
+        // Whether notifications were switched on from this device (kept so the app can tell "stopped" from "never on")
+        function remember(value) { try { localStorage.setItem('vn-push', value); } catch (e) {} }
+        function remembered() { try { return localStorage.getItem('vn-push'); } catch (e) { return null; } }
+        function subscribeAgain() {
+            // Permission is already granted, so this needs no tap
+            return fetch('/api/push/key', {headers: {'X-Requested-With': 'fetch'}}).then(function (r) {
+                if (!r.ok) throw new Error('Key request failed (' + r.status + ')');
+                return r.json();
+            }).then(function (data) {
+                return registration().then(function (reg) {
+                    return reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToBytes(data.key)});
+                });
+            }).then(function (sub) {
+                return post('/api/push/subscribe', sub.toJSON()).then(function (result) {
+                    if (result.status !== 'success') throw new Error(result.message || 'The server refused the subscription');
+                    remember('on');
+                });
+            });
+        }
+        // Keep notifications working without the user doing anything. iOS and Android can silently drop a device's
+        // push registration (updates, restarts, storage cleaning, long inactivity); every time the app is opened the
+        // device asks the server whether it is still known and, when it is not, registers a fresh one.
+        // Resolves to: 'on', 'off' (never switched on or switched off by the user), 'renewed', 'blocked' or 'broken'.
+        function sync() {
+            if (!supported) return Promise.resolve('off');
+            if (Notification.permission === 'denied') return Promise.resolve(remembered() === 'on' ? 'blocked' : 'off');
+            if (Notification.permission !== 'granted') return Promise.resolve(remembered() === 'on' ? 'broken' : 'off');
+            return current().then(function (sub) {
+                return post('/api/push/check', {endpoint: sub ? sub.endpoint : ''}).then(function (check) {
+                    if (check.status !== 'success') return sub ? 'on' : 'off';
+                    if (sub && check.state === 'active') { remember('on'); return 'on'; }
+                    if (sub && check.state === 'unknown') {
+                        // The server lost it (or never had it): send the existing registration
+                        return post('/api/push/subscribe', sub.toJSON()).then(function () { remember('on'); return 'on'; });
+                    }
+                    // Dead on the server (or gone from this device). Renew it unless the user switched notifications off.
+                    const expected = remembered() === 'on' || (remembered() === null && check.stale > 0);
+                    if (!expected && !(sub && check.state === 'stale')) return 'off';
+                    return Promise.resolve(sub && sub.unsubscribe().catch(function () {})).then(subscribeAgain).then(
+                        function () { return 'renewed'; },
+                        function () { return 'broken'; }
+                    );
+                });
+            }).catch(function () { return remembered() === 'on' ? 'broken' : 'off'; });
         }
         // What this device can do, for the settings page (and for bug reports)
         function diagnose() {
@@ -278,12 +330,55 @@
         }
         function disable() {
             return current().then(function (sub) {
-                if (!sub) return {status: 'success'};
+                remember('off');
+                if (!sub) return post('/api/push/unsubscribe', {endpoint: ''});
                 const endpoint = sub.endpoint;
                 return sub.unsubscribe().then(function () { return post('/api/push/unsubscribe', {endpoint: endpoint}); });
             });
         }
-        return {supported: supported, state: state, enable: enable, disable: disable, diagnose: diagnose, test: function (delay) { return post('/api/push/test', {delay: delay || 0}); }};
+        return {supported: supported, state: state, enable: enable, disable: disable, sync: sync, diagnose: diagnose, test: function (delay) { return post('/api/push/test', {delay: delay || 0}); }};
+    })();
+
+    // Check the notification registration whenever the app is opened or brought back, at most every 10 minutes
+    (function () {
+        function banner(kind) {
+            const el = document.getElementById('pushBanner');
+            if (!el) return;
+            let dismissed = false;
+            try { dismissed = sessionStorage.getItem('vn-push-banner') === kind; } catch (e) {}
+            el.hidden = !kind || dismissed;
+            if (!kind) return;
+            el.dataset.kind = kind;
+            el.querySelector('.push-banner-text').textContent = vnT(kind === 'blocked'
+                ? 'Notifications are blocked for this app. Allow them in the iOS Settings.'
+                : 'Notifications stopped on this device.');
+            el.querySelector('.push-banner-on').hidden = kind === 'blocked';
+        }
+        function run(force) {
+            if (!window.vnPush || !vnPush.supported) return;
+            let last = 0;
+            try { last = parseInt(localStorage.getItem('vn-push-sync') || '0', 10); } catch (e) {}
+            if (!force && Date.now() - last < 600000) return;
+            try { localStorage.setItem('vn-push-sync', String(Date.now())); } catch (e) {}
+            vnPush.sync().then(function (result) {
+                banner(result === 'blocked' || result === 'broken' ? result : '');
+                if (result === 'renewed' && window.vnToast) vnToast(vnT('Notifications are now on for this device.'));
+            });
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            run(true);
+            const on = document.querySelector('#pushBanner .push-banner-on');
+            const close = document.querySelector('#pushBanner .push-banner-x');
+            if (on) on.addEventListener('click', function () {
+                vnPush.enable().then(function () { banner(''); if (window.vnToast) vnToast(vnT('Notifications are now on for this device.')); },
+                    function () { banner(Notification.permission === 'denied' ? 'blocked' : 'broken'); });
+            });
+            if (close) close.addEventListener('click', function () {
+                try { sessionStorage.setItem('vn-push-banner', document.getElementById('pushBanner').dataset.kind); } catch (e) {}
+                document.getElementById('pushBanner').hidden = true;
+            });
+        });
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') run(false); });
     })();
 </script>
 

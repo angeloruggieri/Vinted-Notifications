@@ -88,9 +88,10 @@ def _send_one(sub, payload):
         return True
     except WebPushException as e:
         status = getattr(e.response, "status_code", None)
-        if status in (404, 410):  # the user removed the app or revoked permission
-            db.remove_push_subscription(sub["endpoint"])
-            logger.info("Removed an expired push subscription")
+        if status in (404, 410):  # the push service dropped this device (app reinstalled, permission or data reset...)
+            # Kept and flagged rather than deleted: the app sees it the next time it is opened and renews it
+            db.mark_push_stale(sub["endpoint"])
+            logger.info("Marked an expired push subscription (the device will renew it when the app is opened)")
         else:
             logger.warning(f"Push delivery failed ({status}): {e}")
     except Exception as e:

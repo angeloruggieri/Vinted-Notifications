@@ -53,6 +53,8 @@ JS_MESSAGES = (
     "A push reached this device and its notification was shown.",
     "A push reached this device.",
     "Notifications are now on for this device.",
+    "Notifications stopped on this device.",
+    "Notifications are blocked for this app. Allow them in the iOS Settings.",
     "Could not turn on notifications: %(e)s",
     "no",
     "yes",

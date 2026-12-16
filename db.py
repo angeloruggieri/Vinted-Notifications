@@ -99,6 +99,11 @@ def ensure_schema():
                 conn.execute(
                     f"ALTER TABLE {table} ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0"
                 )
+        # stale_since: the push service said this device is gone (HTTP 404/410). The row is kept, not deleted, so the
+        # app can tell the account that a device stopped receiving and renew it the next time it is opened.
+        push_cols = [r[1] for r in conn.execute("PRAGMA table_info(push_subscriptions)")]
+        if "stale_since" not in push_cols:
+            conn.execute("ALTER TABLE push_subscriptions ADD COLUMN stale_since INTEGER")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_queries_user ON queries (user_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_items_user ON items (user_id, item)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_items_query ON items (query_id)")
@@ -448,28 +453,72 @@ def get_query_push(query_id):
 def add_push_subscription(user_id, endpoint, p256dh, auth, user_agent=""):
     import time
 
+    user_agent = (user_agent or "")[:300]
+    # A device that is renewing leaves its dead record behind (same account, same browser): drop it
+    _execute(
+        "DELETE FROM push_subscriptions WHERE user_id=? AND stale_since IS NOT NULL AND user_agent=? AND endpoint<>?",
+        (user_id, user_agent, endpoint),
+    )
     # The same browser re-subscribing (or another account signing in on it) replaces the row
     _execute(
         "INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, "
-        "p256dh=excluded.p256dh, auth=excluded.auth, user_agent=excluded.user_agent",
-        (user_id, endpoint, p256dh, auth, (user_agent or "")[:300], int(time.time())),
+        "p256dh=excluded.p256dh, auth=excluded.auth, user_agent=excluded.user_agent, stale_since=NULL",
+        (user_id, endpoint, p256dh, auth, user_agent, int(time.time())),
     )
 
 
 def get_push_subscriptions(user_id):
+    """Devices that can receive a push right now (the ones the push service has not rejected)."""
     rows = _fetchall(
-        "SELECT id, endpoint, p256dh, auth, user_agent, created_at FROM push_subscriptions WHERE user_id=? ORDER BY id",
+        "SELECT id, endpoint, p256dh, auth, user_agent, created_at FROM push_subscriptions "
+        "WHERE user_id=? AND stale_since IS NULL ORDER BY id",
         (user_id,),
     )
     return [dict(r) for r in rows]
 
 
-def remove_push_subscription(endpoint, user_id=None):
+STALE_PUSH_KEEP_DAYS = 60
+
+
+def mark_push_stale(endpoint):
+    """The push service no longer knows this device. Keep the row (see stale_since) and forget very old ones."""
+    import time
+
+    now = int(time.time())
+    _execute("UPDATE push_subscriptions SET stale_since=? WHERE endpoint=? AND stale_since IS NULL", (now, endpoint))
+    _execute(
+        "DELETE FROM push_subscriptions WHERE stale_since IS NOT NULL AND stale_since<?",
+        (now - STALE_PUSH_KEEP_DAYS * 86400,),
+    )
+
+
+def push_endpoint_state(user_id, endpoint):
+    """'active', 'stale' or 'unknown' for a device endpoint of this account."""
+    rows = _fetchall("SELECT stale_since FROM push_subscriptions WHERE endpoint=? AND user_id=?", (endpoint, user_id))
+    if not rows:
+        return "unknown"
+    return "stale" if rows[0]["stale_since"] else "active"
+
+
+def count_stale_push(user_id):
+    rows = _fetchall(
+        "SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id=? AND stale_since IS NOT NULL", (user_id,)
+    )
+    return int(rows[0]["n"]) if rows else 0
+
+
+def remove_push_subscription(endpoint, user_id=None, user_agent=None):
     if user_id is None:
         _execute("DELETE FROM push_subscriptions WHERE endpoint=?", (endpoint,))
     else:
         _execute("DELETE FROM push_subscriptions WHERE endpoint=? AND user_id=?", (endpoint, user_id))
+        if user_agent is not None:
+            # Turning notifications off on a device also clears the dead records it left behind
+            _execute(
+                "DELETE FROM push_subscriptions WHERE user_id=? AND stale_since IS NOT NULL AND user_agent=?",
+                (user_id, (user_agent or "")[:300]),
+            )
 
 
 def add_to_allowlist(country, user_id):

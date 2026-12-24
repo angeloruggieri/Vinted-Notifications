@@ -29,6 +29,11 @@ class RemoteListTest(unittest.TestCase):
         self.get = patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(db.set_parameter, "user_agents_url", "")
+        # this class is about the downloaded file alone: the generated entries are tested in test_auto_list
+        for name, value in (("generated", []), ("refresh_versions", None)):
+            auto = mock.patch.object(user_agents, name, return_value=value)
+            auto.start()
+            self.addCleanup(auto.stop)
 
     def test_remote_list_is_used_instead_of_the_stored_one(self):
         self.assertEqual(user_agents.current_list(now=1000), [GOOD])

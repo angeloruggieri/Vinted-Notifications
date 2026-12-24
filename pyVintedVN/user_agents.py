@@ -5,14 +5,16 @@ Cloudflare challenges some browser identities: at the time of writing, everythin
 Chrome-based (Chrome, Edge, Android) sent from a non-browser client. What gets through changes without
 notice, so a challenged User-Agent is set aside for a while and another one is used instead.
 
-The list is downloaded from `user_agents_url` (a JSON array of strings), so it can be updated for every
-installation by editing one file. Without a link, or until the first successful download, the
-`user_agents` parameter is used. Both are editable from the web interface.
+Nothing here needs upkeep: current User-Agents are generated (Firefox and Chrome versions from the
+vendors' feeds, Safari's from the date, since Apple releases one a year, numbered after the next year).
+A list downloaded from `user_agents_url` is added to them, for anything the generator cannot foresee.
+With an empty link only the `user_agents` parameter is used and nothing is downloaded.
 """
 
 import json
 import random
 import time
+from datetime import datetime, timezone
 
 import requests
 
@@ -25,6 +27,9 @@ DEFAULT_URL = "https://raw.githubusercontent.com/angeloruggieri/Vinted-Notificat
 REFRESH_SECONDS = 6 * 3600  # how often the remote list is downloaded again
 RETRY_SECONDS = 15 * 60  # soonest it is asked for again when a User-Agent gets challenged
 MAX_BYTES = 64 * 1024
+FIREFOX_FEED = "https://product-details.mozilla.org/1.0/firefox_versions.json"
+CHROME_FEED = "https://versionhistory.googleapis.com/v1/chrome/platforms/win/channels/stable/versions?pageSize=1"
+VERSIONS_SECONDS = 24 * 3600  # how often the vendors are asked for their latest version
 
 BLOCK_SECONDS = 6 * 3600  # a challenged User-Agent is tried again after this long
 
@@ -50,6 +55,14 @@ DEFAULT_USER_AGENTS = (
     _FIREFOX.format("Macintosh; Intel Mac OS X 10.15", 150, 150),
     _FIREFOX.format("X11; Linux x86_64", 150, 150),
 )
+
+_WINDOWS = "Windows NT 10.0; Win64; x64"
+_APPLE = (
+    _SAFARI,
+    _IOS.replace("OS {}", "OS 18_6"),  # Safari froze the OS version it reports
+    "Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{} Mobile/15E148 Safari/604.1",
+)
+_CHROME = "Mozilla/5.0 ({}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{}.0.0.0 Safari/537.36"
 
 # The list shipped by the 1.0.5 migration: installations still holding it get the new one
 LEGACY_USER_AGENTS = [
@@ -79,8 +92,9 @@ def usable(user_agent, now=None):
 
 
 def pick(configured):
-    """A usable User-Agent: from the configured list, else from the built-in one."""
-    for pool in (configured, DEFAULT_USER_AGENTS):
+    """A usable User-Agent: from the given list, else the built-in one, else a Chrome one."""
+    # Chrome is challenged today; it is the last resort in case that ever turns around
+    for pool in (configured, DEFAULT_USER_AGENTS, _chrome()):
         candidates = [ua for ua in pool if usable(ua)]
         if candidates:
             return random.choice(candidates)
@@ -144,11 +158,67 @@ def refresh_remote(force=False, now=None):
         logger.warning(f"Could not download the User-Agent list from {url}: {e}")
 
 
+def _versions():
+    """Latest major version of each browser, as last heard from its vendor."""
+    try:
+        stored = json.loads(db.get_parameter("user_agents_versions") or "{}")
+        return {k: v for k, v in stored.items() if isinstance(v, int)}
+    except (ValueError, AttributeError):
+        return {}
+
+
+def refresh_versions(now=None):
+    now = time.time() if now is None else now
+    last = _attempts.get("versions")
+    if last is not None and 0 <= now - last < VERSIONS_SECONDS:
+        return
+    _attempts["versions"] = now
+    versions = _versions()
+    for name, url, read in (
+        ("firefox", FIREFOX_FEED, lambda data: data["LATEST_FIREFOX_VERSION"]),
+        ("chrome", CHROME_FEED, lambda data: data["versions"][0]["version"]),
+    ):
+        try:
+            with requests.get(url, timeout=10) as response:
+                response.raise_for_status()
+                major = int(str(read(response.json())).split(".")[0])
+            if not 100 <= major <= 999:
+                raise ValueError(f"implausible version {major}")
+            versions[name] = major
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:
+            logger.warning(f"Could not get the latest {name} version: {e}")
+    db.set_parameter("user_agents_versions", json.dumps(versions))
+
+
+def generated(now=None):
+    """User-Agents of the current and previous browser versions."""
+    today = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+    safari = today.year - (1999 if today.month >= 10 else 2000)
+    agents = [template.format(f"{v}.0") for v in (safari, safari - 1) for template in _APPLE]
+    firefox = _versions().get("firefox")
+    if firefox:
+        agents += [
+            _FIREFOX.format(platform, v, v)
+            for v in (firefox, firefox - 1)
+            for platform in (_WINDOWS, "Macintosh; Intel Mac OS X 10.15", "X11; Linux x86_64")
+        ]
+    return agents
+
+
+def _chrome():
+    major = _versions().get("chrome")
+    return [_CHROME.format(p, major) for p in (_WINDOWS, "Macintosh; Intel Mac OS X 10_15_7")] if major else []
+
+
 def current_list(now=None):
-    """The User-Agents to choose from: the downloaded list, else the stored one."""
-    refresh_remote(now=now)
+    """The User-Agents to choose from."""
     url = _link()
-    return (url and _downloaded(url)) or configured_list()
+    if not url:
+        return configured_list()
+    refresh_remote(now=now)
+    refresh_versions(now=now)
+    listed = _downloaded(url) or configured_list()
+    return listed + [ua for ua in generated(now) if ua not in listed]
 
 
 def upgrade_stored_list():

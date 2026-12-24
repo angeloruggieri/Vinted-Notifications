@@ -34,7 +34,6 @@
     /* specular top edge, faint bottom edge, hairline that keeps the shape on white */
     --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 1px rgba(255, 255, 255, .5),
         0 0 0 .5px rgba(19, 32, 31, .12), 0 8px 28px rgba(19, 32, 31, .16);
-    --blur: blur(18px) saturate(200%);
     --bar-h: 4.25rem;
 }
 
@@ -59,7 +58,7 @@
     }
 }
 
-.glass { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.glass { -webkit-backdrop-filter: blur(18px) saturate(200%); backdrop-filter: blur(18px) saturate(200%); }
 .form-control::placeholder, .ios-input::placeholder { color: var(--label-3); }
 .btn { border-radius: 14px; }
 .btn-success { --bs-btn-bg: var(--tint); --bs-btn-color: var(--on-tint); --bs-btn-hover-bg: var(--tint-strong); --bs-btn-hover-color: var(--on-tint); --bs-btn-active-bg: var(--tint-strong); }
@@ -116,7 +115,7 @@ a:hover { color: var(--tint-strong); }
 /* controls over photos are glass */
 .deal > .deal-del, .hero-actions .deal-del {
     display: inline-flex; border: 1px solid var(--glass-border); background: var(--glass); color: var(--label);
-    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(200%); backdrop-filter: blur(18px) saturate(200%); box-shadow: var(--glass-shadow);
 }
 .deal > .deal-del { position: absolute; top: .5rem; right: .5rem; z-index: 2; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; padding: 0; border-radius: 999px; }
 .deal > .deal-del.confirm { width: auto; padding: 0 .8rem; background: var(--red); color: #fff; border-color: transparent; }
@@ -162,7 +161,7 @@ a:hover { color: var(--tint-strong); }
 /* ------------------------------------------------------------ items */
 .live-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .live-head .progress { grid-column: 1 / -1; height: 3px; }
-.refresh-btn { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass); color: var(--tint); font-weight: 650; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-shadow); }
+.refresh-btn { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass); color: var(--tint); font-weight: 650; -webkit-backdrop-filter: blur(18px) saturate(200%); backdrop-filter: blur(18px) saturate(200%); box-shadow: var(--glass-shadow); }
 .live-off { color: var(--label-2); font-size: .85rem; }
 .searchbar input, .pill, .pill-select { background: var(--fill); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .12); }
 .pill, .pill-select { height: 2.75rem; }
@@ -197,6 +196,7 @@ a:hover { color: var(--tint-strong); }
 
 /* ------------------------------------------------------------ desktop: the sidebar becomes a top bar */
 @media (min-width: 992px) {
+    html { scroll-padding-top: 5.25rem; }  /* the fixed top bar */
     .sidebar.glass {
         top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 4.25rem; flex-direction: row; align-items: center; gap: 1rem;
         padding: 0 1.25rem; border: 0; border-bottom: 1px solid var(--sep); border-radius: 0; box-shadow: none; background: var(--glass-strong);
@@ -223,6 +223,7 @@ a:hover { color: var(--tint-strong); }
 /* ------------------------------------------------------------ Liquid Glass chrome on phones and tablets */
 @media (max-width: 991.98px) {
     .tabbar.glass { background: var(--glass); height: var(--bar-h); left: 16px; right: 16px; }
+    .tabbar.glass.min { height: 3.2rem; }
     .tab { font-size: .75rem; color: var(--label); transition: background .25s, box-shadow .25s, transform .15s; }
     .tab:active { transform: scale(.94); }
     .tab.active {
@@ -232,7 +233,7 @@ a:hover { color: var(--tint-strong); }
     /* content has to stay visible behind the glass, so the scroll edges are only a light veil */
     .edge-bottom { height: calc(5rem + var(--safe-bottom)); opacity: .55; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 }
-.modal-content, .flash-message, .new-box, .savebar, .ptr { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.modal-content, .flash-message, .new-box, .savebar, .ptr { -webkit-backdrop-filter: blur(18px) saturate(200%); backdrop-filter: blur(18px) saturate(200%); }
 .sheet .modal-content, #filtersSheet .modal-content { background: var(--glass-strong); }
 .sheet .ios-group { background: var(--surface); }
 
@@ -261,7 +262,7 @@ a:hover { color: var(--tint-strong); }
 }
 
 /* ------------------------------------------------------------ accessibility settings */
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .glass, .tabbar.glass, .sidebar.glass, .modal-content, .sheet .modal-content, .flash-message, .new-box, .savebar, .ptr, .refresh-btn,
     .deal > .deal-del, .hero-actions .deal-del, .tab.active { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

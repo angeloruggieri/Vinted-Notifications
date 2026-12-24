@@ -22,7 +22,8 @@ No new runtime dependency, no web fonts (CSP).
 ## Decisions (builder's calls)
 - System font (San Francisco on iPhone) instead of the mockup's Schibsted Grotesk: native next to Liquid Glass.
 - Safari has no web API for Apple's material: simulated with blur, saturation and specular edges; no refraction.
-  Opaque fallback for "reduce transparency".
+  Opaque fallback for "reduce transparency" where the browser reports it; iOS Safari does not, so there
+  it follows "increase contrast".
 - The push bell on a query card is an indicator; push is still changed in the edit sheet.
 - "Clear results" moves into the Filters sheet. On phones grid cards drop "Open": the card opens the sheet, which has it.
 - Desktop: the sidebar becomes a top bar.

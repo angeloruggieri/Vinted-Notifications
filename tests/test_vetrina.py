@@ -98,6 +98,9 @@ class PagesTest(unittest.TestCase):
         self.assertIn("is-deal", pages["/items/fragment"])
         self.assertIn('class="q-strip"', pages["/queries"])
 
+    def test_notification_page_initialises_its_card(self):
+        self.assertIn("vnSheetInit(document.querySelector('.lc-card'))", self.get("/open?u=https://www.vinted.it/items/1"))
+
     def test_pages_when_empty(self):
         seed()
         con = sqlite3.connect(db.DB_PATH)

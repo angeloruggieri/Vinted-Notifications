@@ -120,6 +120,7 @@
     // Paused while the app is in the background, refreshed as soon as it comes back.
     (function () {
         let busy = false;
+        const shown = {};  // last server HTML of each block: the page itself rewrites times as "5 min ago"
         function tick() {
             if (document.hidden || busy) return;
             busy = true;
@@ -130,7 +131,14 @@
                     const doc = new DOMParser().parseFromString(html, 'text/html');
                     document.querySelectorAll('[data-live]').forEach(function (node) {
                         const fresh = doc.querySelector('[data-live="' + node.getAttribute('data-live') + '"]');
-                        if (fresh && fresh.innerHTML !== node.innerHTML) node.innerHTML = fresh.innerHTML;
+                        const key = node.getAttribute('data-live');
+                        if (!fresh || shown[key] === fresh.innerHTML) return;
+                        if (node.querySelector('.js-del-item.confirm')) return;  // don't swallow a pending "Remove?"
+                        const strip = node.querySelector('.strip');
+                        const left = strip ? strip.scrollLeft : 0;
+                        node.innerHTML = shown[key] = fresh.innerHTML;
+                        const again = node.querySelector('.strip');
+                        if (again) again.scrollLeft = left;
                     });
                     if (typeof vnLocalizeTimes === 'function') vnLocalizeTimes(document);
                 })

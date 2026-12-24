@@ -101,6 +101,15 @@ class PagesTest(unittest.TestCase):
     def test_notification_page_initialises_its_card(self):
         self.assertIn("vnSheetInit(document.querySelector('.lc-card'))", self.get("/open?u=https://www.vinted.it/items/1"))
 
+    def test_items_offer_a_square_view(self):
+        seed()
+        self.assertIn('id="squareViewBtn"', self.get("/items/fragment"))
+
+    def test_add_button_stays_under_the_save_bar(self):
+        # Bootstrap gives input-group buttons z-index 2: the sticky save bar must be above that
+        with open(os.path.join(ROOT, "web_ui_plugin/static/css/vetrina.css"), encoding="utf-8") as css:
+            self.assertIn(".savebar { z-index: 10; }", css.read())
+
     def test_pages_when_empty(self):
         seed()
         con = sqlite3.connect(db.DB_PATH)

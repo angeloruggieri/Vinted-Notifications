@@ -177,14 +177,17 @@
         const refreshBtn = document.getElementById('refreshNow');
         const defaults = {per_page: '24', sort: 'newest', page: '1'};
 
-        // ---- Card / list view (persisted, re-applied after every update) ----
+        // ---- Card / square / list view (persisted, re-applied after every update) ----
         function applyView() {
-            const list = (localStorage.getItem('vintedViewPreference') || 'card') === 'list';
+            const view = localStorage.getItem('vintedViewPreference') || 'card';
+            const list = view === 'list';
             const cards = document.getElementById('cardView');
             const table = document.getElementById('listView');
             if (cards) cards.style.display = list ? 'none' : '';
+            if (cards) cards.classList.toggle('squares', view === 'square');
             if (table) table.style.display = list ? '' : 'none';
-            document.getElementById('cardViewBtn').classList.toggle('active', !list);
+            document.getElementById('cardViewBtn').classList.toggle('active', !list && view !== 'square');
+            document.getElementById('squareViewBtn').classList.toggle('active', view === 'square');
             document.getElementById('listViewBtn').classList.toggle('active', list);
         }
 
@@ -355,6 +358,9 @@
         results.addEventListener('click', function (e) {
             if (e.target.closest('#cardViewBtn')) {
                 localStorage.setItem('vintedViewPreference', 'card');
+                applyView();
+            } else if (e.target.closest('#squareViewBtn')) {
+                localStorage.setItem('vintedViewPreference', 'square');
                 applyView();
             } else if (e.target.closest('#listViewBtn')) {
                 localStorage.setItem('vintedViewPreference', 'list');

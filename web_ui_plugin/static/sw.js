@@ -3,7 +3,7 @@
  * It deliberately caches no pages and no API responses: listings and settings always come
  * from the server (and may sit behind a login). Only static assets are cached.
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL_CACHE = 'vn-shell-' + VERSION;
 const ASSET_CACHE = 'vn-assets-' + VERSION;
 const PRECACHE = ['/offline', '/static/css/custom.css', '/static/css/vetrina.css', '/static/icons/icon-192.png'];

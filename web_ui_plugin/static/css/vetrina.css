@@ -261,6 +261,19 @@ a:hover { color: var(--tint-strong); }
     .strip .deal-photo { aspect-ratio: 1 / 1; }
 }
 
+/* ------------------------------------------------------------ square view: every item the same size, deals included */
+#cardView.squares .deal-photo { aspect-ratio: 1 / 1; }
+@media (max-width: 575.98px) {
+    #cardView.squares .deal.is-deal { grid-column: auto; }
+    #cardView.squares .seller-name { display: none; }
+    #cardView.squares .is-deal .deal-flag { font-size: 1.1rem; padding: .3rem .5rem; }
+    #cardView.squares .is-deal .price-tag { font-size: 1.25rem; }
+    #cardView.squares .is-deal .deal-body { padding: .45rem .5rem 0 .75rem; }
+}
+
+/* the sticky save bar stays above the input-group buttons, to which Bootstrap gives z-index 2 */
+.savebar { z-index: 10; }
+
 /* ------------------------------------------------------------ accessibility settings */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     .glass, .tabbar.glass, .sidebar.glass, .modal-content, .sheet .modal-content, .flash-message, .new-box, .savebar, .ptr, .refresh-btn,

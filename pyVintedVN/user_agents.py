@@ -3,15 +3,28 @@ Which User-Agent to show Vinted.
 
 Cloudflare challenges some browser identities: at the time of writing, everything claiming to be
 Chrome-based (Chrome, Edge, Android) sent from a non-browser client. What gets through changes without
-notice, so a challenged User-Agent is set aside for a while and another one is used instead. The list
-itself is the `user_agents` parameter, editable from the web interface.
+notice, so a challenged User-Agent is set aside for a while and another one is used instead.
+
+The list is downloaded from `user_agents_url` (a JSON array of strings), so it can be updated for every
+installation by editing one file. Without a link, or until the first successful download, the
+`user_agents` parameter is used. Both are editable from the web interface.
 """
 
 import json
 import random
 import time
 
+import requests
+
 import db
+from logger import get_logger
+
+logger = get_logger(__name__)
+
+DEFAULT_URL = "https://raw.githubusercontent.com/angeloruggieri/Vinted-Notifications/user-agents/user_agents.json"
+REFRESH_SECONDS = 6 * 3600  # how often the remote list is downloaded again
+RETRY_SECONDS = 15 * 60  # soonest it is asked for again when a User-Agent gets challenged
+MAX_BYTES = 64 * 1024
 
 BLOCK_SECONDS = 6 * 3600  # a challenged User-Agent is tried again after this long
 
@@ -48,10 +61,12 @@ LEGACY_USER_AGENTS = [
 ]
 
 _blocked = {}  # User-Agent -> when it was challenged
+_attempts = {}  # link -> when this process last tried to download it
 
 
 def reset():
     _blocked.clear()
+    _attempts.clear()
 
 
 def mark_blocked(user_agent, now=None):
@@ -70,7 +85,7 @@ def pick(configured):
         if candidates:
             return random.choice(candidates)
     # Everything was challenged (an IP block, more likely than a User-Agent one): start over
-    reset()
+    _blocked.clear()
     return random.choice(list(configured or DEFAULT_USER_AGENTS))
 
 
@@ -81,7 +96,70 @@ def configured_list():
         return []
 
 
+def _link():
+    url = (db.get_parameter("user_agents_url") or "").strip()
+    return url if url.startswith("https://") else ""
+
+
+def _is_list_of_user_agents(value):
+    return (
+        isinstance(value, list)
+        and 0 < len(value) <= 100
+        and all(isinstance(ua, str) and 0 < len(ua) <= 400 and ua.isascii() and ua.isprintable() for ua in value)
+    )
+
+
+def _downloaded(url):
+    """The last list successfully downloaded from this link."""
+    try:
+        cached = json.loads(db.get_parameter("user_agents_remote") or "{}")
+        return cached["list"] if cached["url"] == url else []
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def refresh_remote(force=False, now=None):
+    """Download the remote list if it is due. `force`: a User-Agent was just challenged, don't wait as long."""
+    url = _link()
+    if not url:
+        return
+    now = time.time() if now is None else now
+    last = _attempts.get(url)
+    if last is not None and now - last < (RETRY_SECONDS if force else REFRESH_SECONDS):
+        return
+    _attempts[url] = now
+    try:
+        with requests.get(url, timeout=10, stream=True) as response:
+            response.raise_for_status()
+            body = b""
+            for chunk in response.iter_content(8192):
+                body += chunk
+                if len(body) > MAX_BYTES:
+                    raise ValueError("file too large")
+        fresh = json.loads(body)
+        if not _is_list_of_user_agents(fresh):
+            raise ValueError("not a JSON array of User-Agent strings")
+        db.set_parameter("user_agents_remote", json.dumps({"url": url, "list": fresh}))
+    except (requests.RequestException, ValueError) as e:
+        logger.warning(f"Could not download the User-Agent list from {url}: {e}")
+
+
+def current_list(now=None):
+    """The User-Agents to choose from: the downloaded list, else the stored one."""
+    refresh_remote(now=now)
+    url = _link()
+    return (url and _downloaded(url)) or configured_list()
+
+
 def upgrade_stored_list():
-    """Replace the old default list, which is mostly challenged by now. A customised list is left alone."""
-    if configured_list() == LEGACY_USER_AGENTS:
+    """
+    Replace the old default list, which is mostly challenged by now, and set the download link.
+
+    A customised list is left alone and gets no link, or the download would take its place.
+    """
+    stored = configured_list()
+    shipped = stored in (LEGACY_USER_AGENTS, list(DEFAULT_USER_AGENTS))
+    if stored == LEGACY_USER_AGENTS:
         db.set_parameter("user_agents", json.dumps(list(DEFAULT_USER_AGENTS), indent=4))
+    if db.get_parameter("user_agents_url") is None:  # an emptied link stays empty
+        db.set_parameter("user_agents_url", DEFAULT_URL if shipped else "")

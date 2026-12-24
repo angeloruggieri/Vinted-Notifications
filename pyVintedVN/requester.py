@@ -72,7 +72,7 @@ class Requester:
         )
 
         if not self.user_agent or not user_agents.usable(self.user_agent):
-            self.user_agent = user_agents.pick(user_agents.configured_list())
+            self.user_agent = user_agents.pick(user_agents.current_list())
 
         self.HEADER = {"User-Agent": self.user_agent, **(default_headers or {})}
         self.session.headers.update(self.HEADER)
@@ -87,7 +87,8 @@ class Requester:
         previous = self.user_agent
         if blocked:
             user_agents.mark_blocked(previous)
-        configured = user_agents.configured_list()
+            user_agents.refresh_remote(force=True)
+        configured = user_agents.current_list()
         self.user_agent = user_agents.pick([ua for ua in configured if ua != previous])
         self.session = requests.Session()
         self._refresh_headers()

@@ -1335,6 +1335,12 @@ def update_config():
                 db.set_parameter(field, value)
             else:
                 flash(tr("%(field)s is not valid JSON, keeping the previous value", field=field), "warning")
+        if "user_agents_url" in form:
+            link = form.get("user_agents_url", "").strip()
+            if not link or link.startswith("https://"):
+                db.set_parameter("user_agents_url", link)
+            else:
+                flash(tr("The list link must start with https://, keeping the previous value"), "warning")
         # Reset proxy cache to force refresh on next use
         db.set_parameter("last_proxy_check_time", "1")
 

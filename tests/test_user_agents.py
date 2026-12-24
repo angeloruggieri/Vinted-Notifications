@@ -71,6 +71,7 @@ class FakeVinted:
 class RotationTest(unittest.TestCase):
     def setUp(self):
         user_agents.reset()
+        db.set_parameter("user_agents_url", "")  # these tests never download
         self.addCleanup(setattr, requests, "Session", RealSession)
 
     def requester(self, configured, **fake):

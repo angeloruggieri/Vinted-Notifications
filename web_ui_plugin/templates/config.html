@@ -223,6 +223,8 @@
 
                 <div class="ios-title">{{ _("Requests") }}</div>
                 <div class="ios-group">
+                    <label class="ios-row" for="user_agents_url"><span class="ios-label">{{ _("User agent list link") }}</span>
+                        <input type="url" class="ios-input" id="user_agents_url" name="user_agents_url" value="{{ params.user_agents_url or '' }}" autocapitalize="none"></label>
                     <div class="ios-row stack">
                         <label class="ios-label" for="user_agents">{{ _("User agents") }}</label>
                         <textarea class="form-control font-monospace" id="user_agents" name="user_agents" rows="5">{{ params.user_agents }}</textarea>
@@ -232,6 +234,7 @@
                         <textarea class="form-control font-monospace" id="default_headers" name="default_headers" rows="3">{{ params.default_headers }}</textarea>
                     </div>
                 </div>
+                <p class="ios-foot">{{ _("While a link is set, the list downloaded from it replaces the user agents above. Empty the link to use only yours.") }}</p>
                 <p class="ios-foot">{{ _("JSON list of user agents used for HTTP requests.") }} {{ _("JSON object of headers sent with every request.") }}</p>
             </section>
             {% endif %}

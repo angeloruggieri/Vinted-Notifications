@@ -274,8 +274,12 @@ UI.
 ### User-Agents and 403 errors
 
 Vinted sits behind Cloudflare, which challenges some browser identities (currently the Chrome-based ones). The app keeps
-using a User-Agent while it passes, sets a challenged one aside for a few hours and switches to another by itself. The list
-can be changed in **Configuration > Requests > User agents**, with no update needed.
+using a User-Agent while it passes, sets a challenged one aside for a few hours and switches to another by itself.
+
+The list itself is downloaded every 6 hours (sooner after a rejection) from
+[`user_agents.json` on the `user-agents` branch](https://github.com/angeloruggieri/Vinted-Notifications/blob/user-agents/user_agents.json):
+editing that file updates every installation, with no release. To use your own, change or empty
+**Configuration > Requests > User agent list link**.
 
 ### Custom Notification Format
 

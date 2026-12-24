@@ -1,0 +1,271 @@
+/* "Vetrina": the photos lead, a solid yellow block marks a deal, and the floating chrome is Liquid Glass.
+   Loaded after custom.css and overrides it. Safari offers no web API for Apple's material, so it is built from
+   backdrop blur, saturation and specular edges. */
+
+:root {
+    --bg: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-2: #F1F4F3;
+    --fill: #F1F4F3;
+    --fill-2: #E4EAE8;
+    --label: #13201F;
+    --label-2: #55625F;
+    --label-3: #7C8986;
+    --sep: #DFE5E3;
+    --tint: #00666F;
+    --tint-strong: #004A51;
+    --tint-wash: rgba(0, 102, 111, .1);
+    --tint-ring: rgba(0, 102, 111, .3);
+    --green: #1A7A3E;
+    --green-text: #17693A;
+    --red: #C4170C;
+    --red-text: #B3150B;
+    --deal: #FFD43B;
+    --deal-ink: #13201F;
+    --on-tint: #FFFFFF;
+    --card-shadow: none;
+    --backdrop-1: none;
+    --radius: 16px;
+    --photo: 14px;
+
+    --glass: rgba(255, 255, 255, .55);
+    --glass-strong: rgba(255, 255, 255, .8);
+    --glass-border: rgba(255, 255, 255, .7);
+    /* specular top edge, faint bottom edge, hairline that keeps the shape on white */
+    --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 1px rgba(255, 255, 255, .5),
+        0 0 0 .5px rgba(19, 32, 31, .12), 0 8px 28px rgba(19, 32, 31, .16);
+    --blur: blur(18px) saturate(200%);
+    --bar-h: 4.25rem;
+}
+
+:root[data-theme="dark"] {
+    --bg: #000000; --surface: #121817; --surface-2: #1B2322; --fill: #1B2322; --fill-2: #28322F;
+    --label: #F2F6F5; --label-2: #A3B0AD; --label-3: #75827F; --sep: #28312F;
+    --tint: #55C9D1; --tint-strong: #86DFE4; --tint-wash: rgba(85, 201, 209, .18); --tint-ring: rgba(85, 201, 209, .4);
+    --green-text: #4ADE80; --red-text: #FF7A72; --on-tint: #00282C; --backdrop-1: none;
+    --glass: rgba(38, 46, 45, .52); --glass-strong: rgba(30, 37, 36, .82); --glass-border: rgba(255, 255, 255, .16);
+    --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, .2), inset 0 -1px 1px rgba(255, 255, 255, .06),
+        0 0 0 .5px rgba(0, 0, 0, .6), 0 10px 30px rgba(0, 0, 0, .55);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #000000; --surface: #121817; --surface-2: #1B2322; --fill: #1B2322; --fill-2: #28322F;
+        --label: #F2F6F5; --label-2: #A3B0AD; --label-3: #75827F; --sep: #28312F;
+        --tint: #55C9D1; --tint-strong: #86DFE4; --tint-wash: rgba(85, 201, 209, .18); --tint-ring: rgba(85, 201, 209, .4);
+        --green-text: #4ADE80; --red-text: #FF7A72; --on-tint: #00282C; --backdrop-1: none;
+        --glass: rgba(38, 46, 45, .52); --glass-strong: rgba(30, 37, 36, .82); --glass-border: rgba(255, 255, 255, .16);
+        --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, .2), inset 0 -1px 1px rgba(255, 255, 255, .06),
+            0 0 0 .5px rgba(0, 0, 0, .6), 0 10px 30px rgba(0, 0, 0, .55);
+    }
+}
+
+.glass { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.form-control::placeholder, .ios-input::placeholder { color: var(--label-3); }
+.btn { border-radius: 14px; }
+.btn-success { --bs-btn-bg: var(--tint); --bs-btn-color: var(--on-tint); --bs-btn-hover-bg: var(--tint-strong); --bs-btn-hover-color: var(--on-tint); --bs-btn-active-bg: var(--tint-strong); }
+.btn-danger.process-control { --bs-btn-bg: var(--fill); --bs-btn-color: var(--label); --bs-btn-hover-bg: var(--fill-2); --bs-btn-hover-color: var(--label); --bs-btn-active-bg: var(--fill-2); --bs-btn-active-color: var(--label); }
+
+/* panels stay flat: the content is the interface */
+.panel { background: transparent; padding: 0; }
+.ios-group, .settings-nav, .list-group-ios, .profile-card, .kpis, #listView { border: 1px solid var(--sep); }
+
+/* ------------------------------------------------------------ page headers */
+.page h1.h2 { font-weight: 800; letter-spacing: -.035em; }
+.page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.page-head h1.h2 { margin: 0; }
+a { color: var(--tint); }
+a:hover { color: var(--tint-strong); }
+.head-link { min-height: 2.75rem; display: inline-flex; align-items: center; font-weight: 600; font-size: .95rem; text-decoration: none; }
+.section-head { margin-bottom: .5rem; }
+
+.home-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; }
+.home-head h1.h2 a { color: inherit; text-decoration: none; }
+.home-sub { margin: .25rem 0 0; color: var(--label-2); font-size: .9rem; }
+.home-sub a { color: var(--label); font-weight: 600; text-decoration: none; }
+.home-head .srv-status { background: transparent; padding: 0; color: var(--label-2); }
+@media (min-width: 992px) { .home-head .srv-status { display: none; } }  /* already in the top bar */
+
+/* ------------------------------------------------------------ the deal signal */
+.deal-flag, .deal-flag[title] {
+    position: absolute; left: 0; bottom: 0; top: auto; right: auto; z-index: 1; border: 0; border-radius: 0 var(--photo) 0 0;
+    background: var(--deal); color: var(--deal-ink); -webkit-backdrop-filter: none; backdrop-filter: none;
+    font-weight: 800; font-size: 1.5rem; line-height: 1; letter-spacing: -.03em; padding: .45rem .6rem; white-space: nowrap;
+}
+.price-chip { background: var(--fill); color: var(--label); }
+.deal-pill { background: var(--deal); color: var(--deal-ink); }
+
+/* ------------------------------------------------------------ listing cards */
+.deal-grid { gap: 1.5rem 1rem; }
+.deal, .hero { position: relative; display: flex; flex-direction: column; background: transparent; box-shadow: none; padding: 0; border-radius: 0; }
+.deal:hover { transform: none; }
+.deal-photo { border-radius: var(--photo); aspect-ratio: 4 / 5; }
+.deal-photo:focus-visible { outline: 3px solid var(--tint); }
+.deal-body { padding: .5rem .25rem 0; gap: .15rem; }
+.deal-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .5rem; }
+.price-tag { position: static; background: none; border: 0; padding: 0; color: var(--label); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 1.3rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; white-space: nowrap; }
+.deal-avg { color: var(--label-2); font-size: .85rem; white-space: nowrap; }
+.deal-title { font-size: .9rem; font-weight: 500; min-height: 0; -webkit-line-clamp: 1; }
+.seller { font-size: .8rem; color: var(--label-2); }
+.seller-avatar { display: none; }
+.seller-name { font-weight: 500; }
+.rating { margin-left: 0; color: var(--label-2); font-weight: 500; }
+.deal-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--label-2); font-size: .78rem; min-height: 2rem; }
+.deal.is-new { box-shadow: none; }
+.deal.is-new .deal-photo { box-shadow: 0 0 0 3px var(--deal); }
+
+/* controls over photos are glass */
+.deal > .deal-del, .hero-actions .deal-del {
+    display: inline-flex; border: 1px solid var(--glass-border); background: var(--glass); color: var(--label);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-shadow);
+}
+.deal > .deal-del { position: absolute; top: .5rem; right: .5rem; z-index: 2; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; padding: 0; border-radius: 999px; }
+.deal > .deal-del.confirm { width: auto; padding: 0 .8rem; background: var(--red); color: #fff; border-color: transparent; }
+
+/* ------------------------------------------------------------ dashboard */
+.home-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-bottom: 1.75rem; }
+.hero { cursor: pointer; }
+.hero .deal-photo { aspect-ratio: 4 / 3; max-height: 26rem; }
+.hero .deal-flag { font-size: 2.75rem; padding: .7rem .9rem; }
+.hero-body { display: flex; flex-direction: column; gap: .35rem; padding: .75rem .25rem 0; }
+.hero .price-tag { font-size: 2.1rem; }
+.hero .deal-price time { margin-left: auto; color: var(--label-2); font-size: .85rem; }
+.hero .deal-title { font-size: 1.05rem; font-weight: 600; }
+.hero-actions { display: flex; gap: .5rem; margin-top: .4rem; }
+.hero-open { flex: 1; min-height: 3rem; }
+.hero-actions .deal-del { min-width: 3rem; height: 3rem; border-radius: 14px; }
+.hero-actions .deal-del.confirm { background: var(--red); color: #fff; }
+.hero.gone { display: none; }
+
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem .75rem; }
+.strip .deal-title, .strip .seller, .strip .deal-open, .strip .deal-avg, .strip .deal > .deal-del, .strip .deal-del { display: none; }
+.strip .price-tag { font-size: 1.1rem; }
+.strip .deal-meta { min-height: 0; }
+.strip .deal-body { flex-direction: row; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
+
+.home-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.75rem 2rem; align-items: start; }
+.mini-queries { display: flex; flex-direction: column; }
+.mini-query { flex-direction: row; align-items: center; gap: .75rem; }
+.mini-query img, .mini-query .ph { width: 3.25rem; height: 3.25rem; border-radius: 10px; object-fit: cover; flex: none; background: var(--fill); display: grid; place-items: center; color: var(--label-2); }
+.mini-query-text { display: flex; flex-direction: column; min-width: 0; }
+@media (min-width: 992px) {
+    .home-top { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+    .home-top .hero-slot:has(.hero) + .latest .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .home-top .hero-slot:has(.hero) + .latest .strip .deal:nth-child(n+7) { display: none; }
+}
+.hero-slot:not(:has(.hero)) { display: none; }
+@media (min-width: 992px) {
+    .home-top .hero-slot:not(:has(.hero)) + .latest { grid-column: 1 / -1; }
+    .home-top .hero-slot:not(:has(.hero)) + .latest .strip { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+    .home-top .hero-slot:not(:has(.hero)) + .latest .strip .deal { display: flex; }
+}
+
+/* ------------------------------------------------------------ items */
+.live-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.live-head .progress { grid-column: 1 / -1; height: 3px; }
+.refresh-btn { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass); color: var(--tint); font-weight: 650; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-shadow); }
+.live-off { color: var(--label-2); font-size: .85rem; }
+.searchbar input, .pill, .pill-select { background: var(--fill); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .12); }
+.pill, .pill-select { height: 2.75rem; }
+.pill.on, .pill-select.on { background: var(--label); color: var(--bg); box-shadow: none; }
+.pill.on i, .pill-select.on > i, .pill-select.on .caret { color: var(--bg); }
+.pill-clear { background: transparent; color: var(--red-text); }
+.pill .count-pill { background: var(--tint); }
+.results-head { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+.results-actions { width: auto; }
+.results-head .btn-group > .btn { min-width: 2.75rem; min-height: 2.5rem; }
+
+/* ------------------------------------------------------------ queries */
+.new-query { min-height: 2.75rem; }
+.qlist { gap: 1.75rem 2rem; }
+.qcard { background: transparent; box-shadow: none; padding: 0 0 1.25rem; border-radius: 0; border-bottom: 1px solid var(--sep); gap: .55rem; }
+.q-head { align-items: center; gap: .15rem; }
+.qcard .qname { flex: 1; min-width: 0; text-align: left; font-size: 1.3rem; }
+.q-push { width: 2.75rem; display: grid; place-items: center; color: var(--label-2); }
+.q-push.on { color: var(--tint); }
+.q-tool { width: 2.75rem; height: 2.75rem; background: transparent; }
+.q-tool:hover { background: var(--fill); }
+.q-strip { display: flex; gap: 2px; height: 6rem; border-radius: var(--photo); overflow: hidden; text-decoration: none; }
+.q-strip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; background: var(--fill); }
+.q-strip .ph { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; background: var(--fill); color: var(--label-2); font-weight: 600; }
+.q-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: .9rem; color: var(--label-2); }
+.q-summary p, .q-filters { margin: 0; }
+.q-summary a { color: var(--label); font-weight: 700; text-decoration: none; }
+.q-summary strong { color: var(--label); }
+.q-last { white-space: nowrap; }
+.q-filters { font-size: .85rem; color: var(--label-2); }
+.qcard .qurl { margin: 0; }
+
+/* ------------------------------------------------------------ desktop: the sidebar becomes a top bar */
+@media (min-width: 992px) {
+    .sidebar.glass {
+        top: 0; left: 0; right: 0; bottom: auto; width: auto; height: 4.25rem; flex-direction: row; align-items: center; gap: 1rem;
+        padding: 0 1.25rem; border: 0; border-bottom: 1px solid var(--sep); border-radius: 0; box-shadow: none; background: var(--glass-strong);
+    }
+    .sidebar-brand { padding: 0; white-space: nowrap; }
+    .sidebar-brand br { display: none; }
+        .sidebar-nav { flex: 1; min-width: 0; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+    .side-link { white-space: nowrap; padding: .55rem .7rem; border-radius: 12px; color: var(--label-2); }
+    .side-link i { display: none; }
+    .side-link.active { background: var(--fill); color: var(--label); font-weight: 700; }
+    .sidebar-theme { flex-direction: row; align-items: center; margin: 0; padding: 0; flex: none; }
+    .sidebar-foot { margin: 0; padding: 0; border: 0; flex: none; }
+    .side-account { flex: none; }
+    .shell { margin-left: 0; padding-top: 4.25rem; }
+    .settings-nav { top: 5.5rem; }
+}
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .side-account-text, .sidebar-brand span { display: none; }
+}
+@media (min-width: 992px) and (max-width: 1279.98px) {
+    .sidebar .srv-label { display: none; }
+}
+
+/* ------------------------------------------------------------ Liquid Glass chrome on phones and tablets */
+@media (max-width: 991.98px) {
+    .tabbar.glass { background: var(--glass); height: var(--bar-h); left: 16px; right: 16px; }
+    .tab { font-size: .75rem; color: var(--label); transition: background .25s, box-shadow .25s, transform .15s; }
+    .tab:active { transform: scale(.94); }
+    .tab.active {
+        background: var(--glass-strong); color: var(--tint);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 0 0 .5px rgba(19, 32, 31, .1), 0 2px 10px rgba(19, 32, 31, .14);
+    }
+    /* content has to stay visible behind the glass, so the scroll edges are only a light veil */
+    .edge-bottom { height: calc(5rem + var(--safe-bottom)); opacity: .55; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+}
+.modal-content, .flash-message, .new-box, .savebar, .ptr { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.sheet .modal-content, #filtersSheet .modal-content { background: var(--glass-strong); }
+.sheet .ios-group { background: var(--surface); }
+
+/* ------------------------------------------------------------ phones: photos edge to edge */
+@media (max-width: 575.98px) {
+    .page h1.h2 { font-size: 2rem; }
+    #cardView.deal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 1.1rem 2px; margin: 0 -1rem; }
+    #cardView .deal { padding: 0; border-radius: 0; }
+    #cardView .deal-photo { border-radius: 4px; aspect-ratio: 6 / 5; }
+    #cardView .deal-body { padding: .45rem .5rem 0 .75rem; }
+    #cardView .deal-open, #cardView .deal:not(.is-deal) .seller-name { display: none; }
+    #cardView .deal.is-deal { grid-column: 1 / -1; }
+    #cardView .is-deal .deal-photo { aspect-ratio: 16 / 10; }
+    #cardView .is-deal .deal-flag { font-size: 2.25rem; padding: .6rem .75rem; }
+    #cardView .is-deal .price-tag { font-size: 1.7rem; }
+    #cardView .is-deal .deal-body { padding: .6rem 1.25rem 0; }
+    .price-tag { font-size: 1.25rem; }
+    .hero { margin: 0 -1rem; }
+    .hero .deal-photo { border-radius: 0; }
+    .hero .deal-flag { border-radius: 0 var(--photo) 0 0; }
+    .hero-body { padding: .75rem 1.25rem 0; }
+    .strip { display: flex; overflow-x: auto; gap: .6rem; margin: 0 -1rem; padding: 0 1rem .25rem; scroll-padding: 0 1rem; scrollbar-width: none; }
+    .strip::-webkit-scrollbar { display: none; }
+    .strip .deal { flex: 0 0 8rem; }
+    .strip .deal-photo { aspect-ratio: 1 / 1; }
+}
+
+/* ------------------------------------------------------------ accessibility settings */
+@media (prefers-reduced-transparency: reduce) {
+    .glass, .tabbar.glass, .sidebar.glass, .modal-content, .sheet .modal-content, .flash-message, .new-box, .savebar, .ptr, .refresh-btn,
+    .deal > .deal-del, .hero-actions .deal-del, .tab.active { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+    :root { --sep: #55625F; --label-2: var(--label); }
+    .tabbar, .refresh-btn, .deal > .deal-del { border: 1px solid var(--label); }
+}

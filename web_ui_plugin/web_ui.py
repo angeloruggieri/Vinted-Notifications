@@ -35,6 +35,7 @@ from logger import get_logger
 import push
 import availability
 from web_ui_plugin import i18n, passwords
+from web_ui_plugin.money import format_money
 
 # Get logger for this module
 logger = get_logger(__name__)
@@ -250,6 +251,7 @@ if TRUST_PROXY:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 app.jinja_env.globals.update(_=tr, _n=tr_n)
+app.jinja_env.filters["money"] = lambda value, currency: format_money(value, currency, current_language())
 
 
 # ------------------------------------------------------------------ request limits
@@ -850,6 +852,7 @@ def _format_item(item):
 def _queries_overview():
     """The account's queries with filters, collected-item count, average price and last-found time."""
     overview = []
+    thumbs = db.get_query_thumbnails(current_uid())
     for i, q in enumerate(db.get_queries_overview(current_uid()), start=1):
         overview.append(
             {
@@ -864,6 +867,8 @@ def _queries_overview():
                 "min_reviews": q[5] or "",
                 "max_price": ("%g" % q[6]) if q[6] else "",
                 "item_count": q[7],
+                "thumbs": thumbs.get(q[0], []),
+                "currency": q[10],  # of its items: None until it has collected one
                 "avg_price": round(q[8], 2) if q[8] else None,
                 "push": bool(q[9]),
                 "host": (urlparse(q[1]).netloc or "").removeprefix("www."),
@@ -897,10 +902,13 @@ def _feed_url():
 @app.route("/")
 def index():
     uid = current_uid()
-    latest, _ = db.search_items(uid, limit=8)
-    deals_today = db.search_items(
-        uid, limit=1, since=int(time.time()) - 86400, deals_only=True
-    )[1]
+    # The hero is the deepest discount of the last 24 hours; the list below does not repeat it
+    best, deals_today = db.search_items(
+        uid, limit=1, since=int(time.time()) - 86400, deals_only=True, sort="deal"
+    )
+    hero = _format_item(best[0]) if best else None
+    latest, _ = db.search_items(uid, limit=9)
+    latest = [row for row in latest if not hero or row[0] != hero["id"]][:8]
     stats = {
         "total_items": db.get_total_items_count(uid),
         "total_queries": db.get_total_queries_count(uid),
@@ -910,6 +918,7 @@ def index():
     telegram_running, rss_running = _notification_state()
     return render_template(
         "index.html",
+        hero=hero,
         queries=_queries_overview(),
         items=[_format_item(row) for row in latest],
         telegram_running=telegram_running,

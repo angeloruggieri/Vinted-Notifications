@@ -4,7 +4,7 @@
     {% if item %}
     <div class="lc-photo">
         {% if item.photo_url %}<img src="{{ item.photo_url }}" alt="">{% else %}<span class="ph"><i class="bi bi-image"></i></span>{% endif %}
-        <span class="lc-price">{{ item.price }} {{ item.currency }}</span>
+        <span class="lc-price">{{ item.price|money(item.currency) }}</span>
         <span class="lc-state" hidden></span>
     </div>
     <div class="lc-body">

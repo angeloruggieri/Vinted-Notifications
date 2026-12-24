@@ -12,7 +12,7 @@
     function metas(mode) {
         document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
             if (!meta.dataset.original) meta.dataset.original = meta.getAttribute('content');
-            meta.setAttribute('content', mode === 'dark' ? '#000000' : mode === 'light' ? '#F2F2F7' : meta.dataset.original);
+            meta.setAttribute('content', mode === 'dark' ? '#000000' : mode === 'light' ? '#FFFFFF' : meta.dataset.original);
         });
     }
 

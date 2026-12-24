@@ -1,45 +1,57 @@
 {% extends "base.html" %}
-{% from "_macros.html" import deal_card %}
+{% from "_macros.html" import deal_card, seller_info, server_status %}
 
 {% block title %}{{ _("Dashboard - Vinted Notifications") }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap align-items-center">
-    <h1 class="h2">{{ _("Dashboard") }}</h1>
-</div>
-
-<div class="kpis" data-live="kpis">
-    <a class="kpi" href="/items">
-        <span class="kpi-label"><i class="bi bi-bag"></i> {{ _("Items collected") }}</span>
-        <strong class="kpi-value">{{ stats.total_items }}</strong>
-    </a>
-    <a class="kpi" href="/queries">
-        <span class="kpi-label"><i class="bi bi-search"></i> {{ _("Active queries") }}</span>
-        <strong class="kpi-value">{{ stats.total_queries }}</strong>
-    </a>
-    <a class="kpi kpi-deal" href="/items?deals=1&period=24h" title="{{ _('See these deals') }}">
-        <span class="kpi-label"><i class="bi bi-lightning-charge-fill"></i> {{ _("Below average today") }}</span>
-        <strong class="kpi-value">{{ stats.deals_today }}</strong>
-    </a>
-    <div class="kpi" title="{{ _('Daily average') }}">
-        <span class="kpi-label"><i class="bi bi-graph-up"></i> {{ _("Items per day") }}</span>
-        <strong class="kpi-value">{{ stats.items_per_day|round|int }}</strong>
+<header class="home-head">
+    <div data-live="headline">
+        <h1 class="h2">{% if stats.deals_today %}<a href="/items?deals=1&period=24h" title="{{ _('See these deals') }}">{{ _n("%(n)s deal today", "%(n)s deals today", stats.deals_today) }}</a>{% elif stats.total_items %}{{ _("No deals today yet") }}{% else %}{{ _("Dashboard") }}{% endif %}</h1>
+        <p class="home-sub">{{ _("%(items)s from %(queries)s, about %(n)s per day",
+            items=("<a href='/items'>"|safe ~ _n("%(n)s item", "%(n)s items", stats.total_items) ~ "</a>"|safe),
+            queries=("<a href='/queries'>"|safe ~ _n("%(n)s query", "%(n)s queries", stats.total_queries) ~ "</a>"|safe),
+            n=stats.items_per_day|round|int) }}</p>
     </div>
-</div>
+    {{ server_status() }}
+</header>
 
-<div class="dash">
-    <section>
+<div class="home-top">
+    <div class="hero-slot" data-live="hero">
+    {% if hero %}
+    <section class="hero" data-id="{{ hero.id }}" data-sheet-item="{{ hero.id }}" aria-label="{{ _('Best deal today') }}">
+        <a class="deal-photo" href="{{ hero.url }}" target="_blank" rel="noopener" aria-label="{{ hero.title }}">
+            {% if hero.photo_url %}<img src="{{ hero.photo_url }}" alt="">{% else %}<span class="ph"><i class="bi bi-image"></i></span>{% endif %}
+            <span class="deal-flag">&minus;{{ hero.deal_pct }}%</span>
+        </a>
+        <div class="hero-body">
+            <div class="deal-price">
+                <strong class="price-tag">{{ hero.price|money(hero.currency) }}</strong>
+                <span class="deal-avg">{{ _("avg %(price)s", price=hero.avg_price|money(hero.currency)) }}</span>
+                <time class="local-ts" data-rel="1" data-ts="{{ hero.ts }}">{{ hero.timestamp }}</time>
+            </div>
+            <h2 class="deal-title">{{ hero.title }}</h2>
+            <div class="seller">{{ seller_info(hero) }}</div>
+            <div class="hero-actions">
+                <a class="btn btn-primary hero-open" href="{{ hero.url }}" target="_blank" rel="noopener">{{ _("Open in Vinted") }} <i class="bi bi-arrow-up-right"></i></a>
+                <button type="button" class="deal-del js-del-item" data-item-id="{{ hero.id }}" aria-label="{{ _('Remove from my items') }}"><i class="bi bi-trash3"></i><span class="del-label">{{ _("Remove?") }}</span></button>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    </div>
+
+    <section class="latest">
         <div class="section-head">
             <h2>{{ _("Latest finds") }}</h2>
-            <a href="/items" class="btn btn-sm btn-outline-primary">{{ _("All items") }} <i class="bi bi-arrow-right"></i></a>
+            <a href="/items" class="head-link">{{ _("All items") }}</a>
         </div>
         <div data-live="latest">
         {% if items %}
-        <div class="deal-grid deal-grid-compact">
+        <div class="strip">
             {% for item in items %}{{ deal_card(item) }}{% endfor %}
         </div>
-        {% else %}
-        <div class="empty panel">
+        {% elif not hero %}
+        <div class="empty">
             <i class="bi bi-bag"></i>
             <strong>{{ _("Nothing collected yet") }}</strong>
             {% if stats.total_queries %}{{ _("Listings appear here as soon as your queries match them.") }}{% else %}<a href="/queries">{{ _("Add your first query") }}</a> {{ _("to start collecting listings.") }}{% endif %}
@@ -47,13 +59,14 @@
         {% endif %}
         </div>
     </section>
+</div>
 
-    <aside class="dash-side">
-        <section class="panel">
-            <div class="section-head">
-                <h2>{{ _("Services") }}</h2>
-                <a href="/config#notifications" class="btn btn-sm btn-outline-secondary">{{ _("Settings") }}</a>
-            </div>
+<div class="home-bottom">
+    <section>
+        <div class="section-head">
+            <h2>{{ _("Services") }}</h2>
+            <a href="/config#notifications" class="head-link">{{ _("Settings") }}</a>
+        </div>
             <div class="service">
                 <span class="service-icon"><i class="bi bi-telegram"></i></span>
                 <div class="service-text">
@@ -76,26 +89,28 @@
                     <i class="bi {{ 'bi-stop-fill' if rss_running else 'bi-play-fill' }}"></i> {{ _('Stop') if rss_running else _('Start') }}
                 </button>
             </div>
-        </section>
+    </section>
 
-        <section class="panel">
-            <div class="section-head">
-                <h2>{{ _("Queries") }}</h2>
-                <a href="/queries" class="btn btn-sm btn-outline-secondary">{{ _("Manage") }}</a>
-            </div>
-            <div data-live="queries">
-            {% for query in queries %}
-            <a class="mini-query" href="/items?query={{ query.query_id }}">
+    <section>
+        <div class="section-head">
+            <h2>{{ _("Queries") }}</h2>
+            <a href="/queries" class="head-link">{{ _("Manage") }}</a>
+        </div>
+        <div class="mini-queries" data-live="queries">
+        {% for query in queries %}
+        <a class="mini-query" href="/items?query={{ query.query_id }}">
+            {% if query.thumbs %}<img src="{{ query.thumbs[0] }}" alt="" loading="lazy">{% else %}<span class="ph"><i class="bi bi-search"></i></span>{% endif %}
+            <span class="mini-query-text">
                 <span class="mini-query-name">{{ query.display }}</span>
                 <span class="mini-query-meta">{{ _n("%(n)s item", "%(n)s items", query.item_count) }}
                     {% if query.last_ts %}&middot; <time class="local-ts" data-rel="1" data-ts="{{ query.last_ts }}">{{ query.last_found_item }}</time>{% endif %}</span>
-            </a>
-            {% else %}
-            <p class="text-muted small mb-0">{{ _("No queries yet.") }} <a href="/queries">{{ _("Add one") }}</a> {{ _("to start.") }}</p>
-            {% endfor %}
-            </div>
-        </section>
-    </aside>
+            </span>
+        </a>
+        {% else %}
+        <p class="text-muted small mb-0">{{ _("No queries yet.") }} <a href="/queries">{{ _("Add one") }}</a> {{ _("to start.") }}</p>
+        {% endfor %}
+        </div>
+    </section>
 </div>
 {% endblock %}
 

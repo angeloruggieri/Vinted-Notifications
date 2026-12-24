@@ -3,26 +3,20 @@
 {% block title %}{{ _("Items - Vinted Notifications") }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap align-items-center">
+<!-- Title, auto-refresh countdown and manual refresh -->
+<div class="page-head live-head" id="liveBar" data-notice="{{ 1 if new_items_notice else 0 }}" data-enabled="{{ 1 if autorefresh_enabled else 0 }}" data-interval="{{ autorefresh_interval }}">
     <h1 class="h2">{{ _("Items") }}</h1>
+    <button type="button" class="refresh-btn" id="refreshNow" aria-label="{{ _('Refresh now') }}"><i class="bi bi-arrow-clockwise"></i>
+        {% if autorefresh_enabled %}<span><span id="autoRefreshCountdown">{{ autorefresh_interval }}</span> {{ _("s") }}</span>{% endif %}
+    </button>
+    {% if autorefresh_enabled %}
+    <div class="progress"><div class="progress-bar" id="autoRefreshBar" role="progressbar" style="width: 0%" aria-label="{{ _('Next refresh in') }}"
+                               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+    {% endif %}
 </div>
-
-<!-- Live bar: auto-refresh progress and manual refresh -->
-<div class="live-bar" id="liveBar" data-notice="{{ 1 if new_items_notice else 0 }}" data-enabled="{{ 1 if autorefresh_enabled else 0 }}" data-interval="{{ autorefresh_interval }}">
-    <div class="live-state">
-        {% if autorefresh_enabled %}
-        <div class="live-row">
-            <span><span class="live-dot"></span>{{ _("Auto-refresh every %(n)ss", n=autorefresh_interval) }}</span>
-            <span>{{ _("Next refresh in") }} <strong id="autoRefreshCountdown">{{ autorefresh_interval }}</strong>{{ _("s") }}</span>
-        </div>
-        <div class="progress"><div class="progress-bar" id="autoRefreshBar" role="progressbar" style="width: 0%"
-                                   aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
-        {% else %}
-        <span><span class="live-dot off"></span>{{ _("Auto-refresh is off.") }} <a href="/config">{{ _("Turn it on in Configuration") }}</a></span>
-        {% endif %}
-    </div>
-    <button type="button" class="btn btn-primary" id="refreshNow" aria-label="{{ _('Refresh now') }}"><i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-sm-inline">{{ _("Refresh now") }}</span></button>
-</div>
+{% if not autorefresh_enabled %}
+<p class="live-off">{{ _("Auto-refresh is off.") }} <a href="/config">{{ _("Turn it on in Configuration") }}</a></p>
+{% endif %}
 
 <form action="/items" method="get" id="filterForm" class="filter-bar" autocomplete="off">
     <input type="hidden" name="page" id="pageInput" value="{{ page }}">
@@ -35,6 +29,9 @@
             <i class="bi bi-sliders2"></i> {{ _("Filters") }}<span class="count-pill" id="activeCount" {% if not active_filters %}hidden{% endif %}>{{ active_filters }}</span>
         </button>
         <button type="button" class="pill pill-clear" id="resetFilters" {% if not active_filters %}hidden{% endif %}><i class="bi bi-x-circle-fill"></i> {{ _("Reset") }}</button>
+        <button type="button" class="pill" id="dealsPill" aria-pressed="{{ 'true' if f.deals else 'false' }}">
+            <i class="bi bi-lightning-charge"></i> {{ _("Deals only") }}
+        </button>
         <label class="pill-select" data-default="">
             <i class="bi bi-bookmark"></i>
             <select id="query" name="query" aria-label="{{ _('Query') }}">
@@ -112,6 +109,12 @@
                         <select class="ios-select" id="per_page" name="per_page" form="filterForm">
                             {% for n in page_sizes %}<option value="{{ n }}" {% if f.per_page == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
                         </select></label>
+                </div>
+
+                <div class="ios-group danger-group">
+                    <button type="button" class="ios-row ios-btn-row ios-danger" data-bs-toggle="modal" data-bs-target="#clearModal">
+                        <span class="ios-label"><i class="bi bi-trash3"></i> {{ _("Clear results") }}</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -207,6 +210,9 @@
             pill.textContent = n;
             pill.hidden = n === 0;
             document.getElementById('resetFilters').hidden = n === 0;
+            const dealsPill = document.getElementById('dealsPill');
+            dealsPill.classList.toggle('on', form.elements.deals.checked);
+            dealsPill.setAttribute('aria-pressed', form.elements.deals.checked);
             // Pills that hold a non-default choice are highlighted, like active filters in iOS apps
             document.querySelectorAll('.pill-select').forEach(function (pillEl) {
                 pillEl.classList.toggle('on', pillEl.querySelector('select').value !== pillEl.dataset.default);
@@ -339,6 +345,10 @@
             filtersChanged();
         }
         document.getElementById('resetFilters').addEventListener('click', resetFilters);
+        document.getElementById('dealsPill').addEventListener('click', function () {
+            form.elements.deals.checked = !form.elements.deals.checked;
+            filtersChanged();
+        });
         document.getElementById('resetFilters2').addEventListener('click', resetFilters);
 
         // ---- Delegated clicks inside the results block ----

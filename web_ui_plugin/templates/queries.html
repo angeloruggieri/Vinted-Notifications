@@ -28,14 +28,9 @@
 {% endmacro %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap align-items-center gap-2">
+<div class="page-head">
     <h1 class="h2">{{ _("Queries") }}</h1>
-</div>
-
-<div class="ios-group new-account">
-    <button type="button" class="ios-row ios-link ios-btn-row" data-bs-toggle="modal" data-bs-target="#newQuerySheet">
-        <span class="ios-label"><span class="row-ico" style="--c: #34C759"><i class="bi bi-plus-lg"></i></span>{{ _("New query") }}</span><i class="bi bi-chevron-right chev"></i>
-    </button>
+    <button type="button" class="btn btn-primary new-query" data-bs-toggle="modal" data-bs-target="#newQuerySheet"><i class="bi bi-plus-lg"></i> {{ _("New query") }}</button>
 </div>
 
 <!-- New query -->
@@ -60,28 +55,26 @@
     {% for query in queries %}
     <article class="qcard">
         <header class="q-head">
-            <div class="q-title">
-                <h2 class="qname">{{ query.display }}</h2>
-                <a class="qurl" href="{{ query.query }}" target="_blank" rel="noopener" title="{{ query.query }}"><i class="bi bi-box-arrow-up-right"></i> <span>{{ query.host }}{% if query.terms %} &middot; {{ query.terms }}{% endif %}</span></a>
-            </div>
-            <div class="q-tools">
-                <button type="button" class="q-tool" data-bs-toggle="modal" data-bs-target="#editModal{{ query.id }}" aria-label="{{ _('Edit') }}"><i class="bi bi-pencil"></i></button>
-                <button type="button" class="q-tool q-tool-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ query.id }}" aria-label="{{ _('Remove %(name)s', name=query.display) }}"><i class="bi bi-trash3"></i></button>
-            </div>
+            <h2 class="qname">{{ query.display }}</h2>
+            <span class="q-push{% if query.push %} on{% endif %}" role="img" aria-label="{{ _('Push notifications on') if query.push else _('Push notifications off') }}" title="{{ _('Push notifications on') if query.push else _('Push notifications off') }}"><i class="bi {{ 'bi-bell-fill' if query.push else 'bi-bell-slash' }}"></i></span>
+            <button type="button" class="q-tool" data-bs-toggle="modal" data-bs-target="#editModal{{ query.id }}" aria-label="{{ _('Edit') }}"><i class="bi bi-pencil"></i></button>
+            <button type="button" class="q-tool" data-bs-toggle="modal" data-bs-target="#deleteModal{{ query.id }}" aria-label="{{ _('Remove %(name)s', name=query.display) }}"><i class="bi bi-trash3"></i></button>
         </header>
-        <div class="qchips">
-            {% if query.max_price %}<span class="chip"><i class="bi bi-tag"></i> {{ _("up to %(price)s", price=query.max_price) }}</span>{% endif %}
-            {% if query.min_stars %}<span class="chip"><i class="bi bi-star-fill"></i> {{ _("%(n)s+ stars", n=query.min_stars) }}</span>{% endif %}
-            {% if query.min_reviews %}<span class="chip"><i class="bi bi-chat-square-text"></i> {{ _("%(n)s+ reviews", n=query.min_reviews) }}</span>{% endif %}
-            {% if query.push %}<span class="chip"><i class="bi bi-bell-fill"></i> {{ _("Push") }}</span>{% endif %}
-            {% if not (query.max_price or query.min_stars or query.min_reviews or query.push) %}<span class="chip chip-empty">{{ _("No filters") }}</span>{% endif %}
+        <a class="q-strip" href="/items?query={{ query.query_id }}" aria-label="{{ _('See items') }}: {{ query.display }}">
+            {% for url in query.thumbs %}<img src="{{ url }}" alt="" loading="lazy">{% else %}<span class="ph"><i class="bi bi-bag"></i> {{ _("See items") }}</span>{% endfor %}
+        </a>
+        <div class="q-summary">
+            <p><a href="/items?query={{ query.query_id }}">{{ _n("%(n)s item", "%(n)s items", query.item_count) }}</a>{% if query.avg_price %}, <strong>{{ _("avg %(price)s", price=query.avg_price|money(query.currency)) }}</strong>{% endif %}</p>
+            <span class="q-last">{% if query.last_ts %}<time class="local-ts" data-rel="1" data-ts="{{ query.last_ts }}">{{ query.last_found_item }}</time>{% else %}{{ _("Never") }}{% endif %}</span>
         </div>
-        <dl class="qstats">
-            <div><dt>{{ _("Items") }}</dt><dd>{{ query.item_count }}</dd></div>
-            <div><dt>{{ _("Average price") }}</dt><dd>{{ query.avg_price if query.avg_price else '-' }}</dd></div>
-            <div><dt>{{ _("Last found") }}</dt><dd>{% if query.last_ts %}<time class="local-ts" data-rel="1" data-ts="{{ query.last_ts }}">{{ query.last_found_item }}</time>{% else %}{{ _("Never") }}{% endif %}</dd></div>
-        </dl>
-        <a href="/items?query={{ query.query_id }}" class="btn btn-primary q-items"><i class="bi bi-bag"></i> {{ _("See items") }}</a>
+        <p class="q-filters">
+            {%- set filters = [] -%}
+            {%- if query.max_price %}{% set _x = filters.append(_("up to %(price)s", price=query.max_price|money(query.currency))) %}{% endif -%}
+            {%- if query.min_stars %}{% set _x = filters.append(_("%(n)s+ stars", n=query.min_stars)) %}{% endif -%}
+            {%- if query.min_reviews %}{% set _x = filters.append(_("%(n)s+ reviews", n=query.min_reviews)) %}{% endif -%}
+            {{ filters|join(", ") if filters else _("No filters") }}
+        </p>
+        <a class="qurl" href="{{ query.query }}" target="_blank" rel="noopener" title="{{ query.query }}"><i class="bi bi-box-arrow-up-right"></i> <span>{{ query.host }}{% if query.terms %} &middot; {{ query.terms }}{% endif %}</span></a>
 
         <!-- Edit sheet -->
         <div class="modal fade sheet" id="editModal{{ query.id }}" tabindex="-1" aria-labelledby="editModalLabel{{ query.id }}" aria-hidden="true">

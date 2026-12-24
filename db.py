@@ -278,7 +278,7 @@ def get_queries_overview(user_id):
         conn = sqlite3.connect(DB_PATH)
         return conn.execute(
             "SELECT q.id, q.query, q.query_name, q.last_item, q.min_stars, q.min_reviews, q.max_price, "
-            "COUNT(i.item), AVG(i.price), q.push FROM queries q LEFT JOIN items i ON i.query_id = q.id "
+            "COUNT(i.item), AVG(i.price), q.push, MAX(i.currency) FROM queries q LEFT JOIN items i ON i.query_id = q.id "
             "WHERE q.user_id = ? GROUP BY q.id ORDER BY q.id",
             (user_id,),
         ).fetchall()
@@ -288,6 +288,20 @@ def get_queries_overview(user_id):
     finally:
         if conn:
             conn.close()
+
+
+def get_query_thumbnails(user_id, per_query=4):
+    """The newest photos of each of a user's queries: {query_id: [url, ...]}."""
+    thumbs = {}
+    for query_id, url in _fetchall(
+        "SELECT query_id, photo_url FROM (SELECT query_id, photo_url, "
+        "ROW_NUMBER() OVER (PARTITION BY query_id ORDER BY timestamp DESC) AS n "
+        "FROM items WHERE user_id=? AND photo_url IS NOT NULL AND photo_url<>'') "
+        "WHERE n<=? ORDER BY query_id, n",
+        (user_id, per_query),
+    ):
+        thumbs.setdefault(query_id, []).append(url)
+    return thumbs
 
 
 def is_query_in_db(processed_query, user_id):
@@ -634,6 +648,7 @@ ITEM_SORTS = {
     "price_desc": "i.price DESC",
     "stars_desc": "i.seller_stars DESC",
     "reviews_desc": "i.seller_reviews DESC",
+    "deal": "i.price / s.avg_price ASC",  # deepest discount first
 }
 
 

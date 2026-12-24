@@ -3,10 +3,10 @@
  * It deliberately caches no pages and no API responses: listings and settings always come
  * from the server (and may sit behind a login). Only static assets are cached.
  */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL_CACHE = 'vn-shell-' + VERSION;
 const ASSET_CACHE = 'vn-assets-' + VERSION;
-const PRECACHE = ['/offline', '/static/css/custom.css', '/static/icons/icon-192.png'];
+const PRECACHE = ['/offline', '/static/css/custom.css', '/static/css/vetrina.css', '/static/icons/icon-192.png'];
 const CDN_HOSTS = ['cdn.jsdelivr.net'];
 // Never touched by the worker: live data and anything that changes state
 const NETWORK_ONLY = ['/items/fragment', '/api/', '/health', '/control', '/login', '/logout', '/security', '/sw.js'];

@@ -522,5 +522,14 @@
   "See items": "Vedi articoli",
   "Automatic": "Automatica",
   "Notifications stopped on this device.": "Le notifiche si sono fermate su questo dispositivo.",
-  "Notifications are blocked for this app. Allow them in the iOS Settings.": "Le notifiche sono bloccate per questa app. Consentile nelle Impostazioni di iOS."
+  "Notifications are blocked for this app. Allow them in the iOS Settings.": "Le notifiche sono bloccate per questa app. Consentile nelle Impostazioni di iOS.",
+  "%(n)s deal today": "%(n)s affare oggi",
+  "%(n)s deals today": "%(n)s affari oggi",
+  "No deals today yet": "Nessun affare oggi",
+  "%(items)s from %(queries)s, about %(n)s per day": "%(items)s da %(queries)s, circa %(n)s al giorno",
+  "avg %(price)s": "media %(price)s",
+  "Best deal today": "Miglior affare di oggi",
+  "Deals only": "Solo affari",
+  "Push notifications on": "Notifiche push attive",
+  "Push notifications off": "Notifiche push disattivate"
 }

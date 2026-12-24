@@ -3,7 +3,6 @@ import proxies
 import sys
 import os
 import db
-import random
 import requests
 from requests.exceptions import HTTPError
 
@@ -11,6 +10,7 @@ from requests.exceptions import HTTPError
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from logger import get_logger
 from pyVintedVN.settings import Urls
+from pyVintedVN import user_agents
 
 # Get logger for this module
 logger = get_logger(__name__)
@@ -46,6 +46,8 @@ class Requester:
         self.locale = "www.vinted.fr"
         self.VINTED_AUTH_URL = f"https://{self.locale}/"
         self.MAX_RETRIES = 3
+        self.MAX_ATTEMPTS = 6  # requests spent on one call while looking for a User-Agent that passes
+        self.user_agent = None
         self.session = requests.Session()
         self.debug = debug
         self._refresh_headers()
@@ -55,27 +57,42 @@ class Requester:
 
     def _refresh_headers(self):
         """
-        Rebuild the session headers, picking a fresh User-Agent from the database.
+        Rebuild the session headers.
+
+        The User-Agent is kept for as long as it passes; a new one is picked from the
+        database list only when there is none yet or the current one was challenged.
 
         No explicit Host header is set: requests derives it from the URL, which
         matters now that auth (www.vinted.<tld>) and data (api.vinted.<tld>) live
         on two different hosts.
         """
-        user_agents_json = db.get_parameter("user_agents")
         default_headers_json = db.get_parameter("default_headers")
-
-        # Parse JSON strings
-        user_agents = json.loads(user_agents_json) if user_agents_json else []
         default_headers = (
             json.loads(default_headers_json) if default_headers_json else {}
         )
 
-        self.HEADER = {
-            # Grabs a user agent from the database
-            "User-Agent": random.choice(user_agents) if user_agents else "Mozilla/5.0",
-            **(default_headers or {}),
-        }
+        if not self.user_agent or not user_agents.usable(self.user_agent):
+            self.user_agent = user_agents.pick(user_agents.configured_list())
+
+        self.HEADER = {"User-Agent": self.user_agent, **(default_headers or {})}
         self.session.headers.update(self.HEADER)
+
+    def rotate(self, blocked=True):
+        """
+        Start over as a different browser: new session, new User-Agent, new cookies.
+
+        Args:
+            blocked (bool, optional): Set the current User-Agent aside for a while.
+        """
+        previous = self.user_agent
+        if blocked:
+            user_agents.mark_blocked(previous)
+        configured = user_agents.configured_list()
+        self.user_agent = user_agents.pick([ua for ua in configured if ua != previous])
+        self.session = requests.Session()
+        self._refresh_headers()
+        proxies.configure_proxy(self.session)
+        self.set_cookies()
 
     def set_locale(self, locale):
         """
@@ -133,18 +150,18 @@ class Requester:
         """
         Make a GET request with retry logic.
 
-        If the API rejects the bearer token (401/403), the cookies are refreshed
-        and the request is retried up to MAX_RETRIES times.
+        A rejected token (401) is renewed once. If the request is still rejected, or
+        Cloudflare challenges it (403), it is retried with a different User-Agent.
 
         Args:
             url (str): The URL to request
             params (dict, optional): Query parameters for the request
 
         Returns:
-            requests.Response: The response object if successful
+            requests.Response: The response object; the last one received if none succeeded
 
         Raises:
-            HTTPError: If the request fails after all retries
+            requests.RequestException: If the request itself cannot be made
         """
 
         # Set a random proxy for this request
@@ -156,51 +173,42 @@ class Requester:
         if not self.session.cookies.get("access_token_web"):
             self.set_cookies()
 
-        tried = 0
-        new_session = False
-        while tried < self.MAX_RETRIES:
-            tried += 1
+        refreshed = False
+        failures = 0
+        for attempt in range(1, self.MAX_ATTEMPTS + 1):
             with self.session.get(
                 url, params=params, headers=self._auth_headers()
             ) as response:
-                if response.status_code == 200:
+                status = response.status_code
+                if status == 200:
                     return response
-                elif response.status_code in (401, 403) and tried < self.MAX_RETRIES:
-                    logger.warning(
-                        f"Token rejected ({response.status_code}), refreshing {tried}/{self.MAX_RETRIES}"
-                    )
+                if attempt == self.MAX_ATTEMPTS:
+                    break
+                if status == 401 and not refreshed:
+                    refreshed = True
                     self.set_cookies()
-                elif tried == self.MAX_RETRIES:
-                    # If we've reached max retries, return the last response
-                    # even if it's not a 200 status code
+                elif status in (401, 403):
+                    # A challenge, or no token at all, is about who we claim to be
+                    blocked = bool(
+                        response.headers.get("Cf-Mitigated")
+                        or not self.session.cookies.get("access_token_web")
+                    )
+                    logger.warning(
+                        f"Request rejected ({status}), switching User-Agent ({attempt}/{self.MAX_ATTEMPTS})"
+                    )
+                    self.rotate(blocked=blocked)
+                    refreshed = False
+                else:
+                    failures += 1
+                    if failures >= self.MAX_RETRIES:
+                        break
 
-                    # New try : if we still get a 401 or 403, we reset the session
-                    if response.status_code in (401, 403) and not new_session:
-                        # Log the error details, including headers and body snippet
-                        logger.error(
-                            f"Received {response.status_code} error for URL: {url}\n"
-                            f"Response headers: {dict(response.headers)}\n"
-                            f"Response body (first 500 chars): {response.text[:500]}"
-                        )
-
-                        new_session = True
-                        self.session = requests.Session()
-                        self._refresh_headers()
-                        # proxy
-                        proxy_configured = proxies.configure_proxy(self.session)
-                        self.set_cookies()
-                        if self.debug:
-                            logger.debug(
-                                f"Session reset due to {response.status_code} error"
-                            )
-                        tried = 0
-                        continue
-                    return response
-
-        # This should only happen if the loop exits without returning
-        raise HTTPError(
-            f"Failed to get a valid response after {self.MAX_RETRIES} attempts"
-        )
+        if response.status_code in (401, 403):
+            logger.error(
+                f"Received {response.status_code} error for URL: {url} with every User-Agent tried\n"
+                f"Response headers: {dict(response.headers)}"
+            )
+        return response
 
     def post(self, url, params=None):
         """

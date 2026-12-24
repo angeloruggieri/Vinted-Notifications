@@ -81,6 +81,9 @@ def check(item_id, base_url):
         req = _requester(host)
         proxies.configure_proxy(req.session)
         head = req.session.head(page, headers={"Accept": "text/html"}, timeout=15, allow_redirects=True)
+        if head.status_code == 403:  # challenged: try once more as another browser
+            req.rotate()
+            head = req.session.head(page, headers={"Accept": "text/html"}, timeout=15, allow_redirects=True)
         if head.status_code in (404, 410):
             return REMOVED
         if head.status_code != 200:

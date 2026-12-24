@@ -271,6 +271,12 @@ Put volumetric DDoS protection (your cloud firewall or a CDN) in front of anythi
 The application supports using proxies to avoid rate limits. Those are configured in the configuration tab of the Web
 UI.
 
+### User-Agents and 403 errors
+
+Vinted sits behind Cloudflare, which challenges some browser identities (currently the Chrome-based ones). The app keeps
+using a User-Agent while it passes, sets a challenged one aside for a few hours and switches to another by itself. The list
+can be changed in **Configuration > Requests > User agents**, with no update needed.
+
 ### Custom Notification Format
 
 You can customize the notification message format:

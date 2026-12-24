@@ -23,6 +23,7 @@ db.ensure_schema()
 import availability
 import core
 import push
+from pyVintedVN import user_agents
 from rss_feed_plugin.rss_feed import rss_feed_process
 from web_ui_plugin.web_ui import web_ui_process
 
@@ -225,6 +226,9 @@ if __name__ == "__main__":
             current_version = db.get_parameter("version")
         else:
             break
+
+    # Migrations may have just written the old User-Agent list
+    user_agents.upgrade_stored_list()
 
     # Create a shared queue
     items_queue = multiprocessing.Queue()
